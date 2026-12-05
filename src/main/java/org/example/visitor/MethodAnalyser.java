@@ -11,14 +11,15 @@ import java.util.Set;
 
 import static org.objectweb.asm.Opcodes.*;
 
-public class MethodAnalyser extends ClassVisitor implements AnalyzerWithResult {
+public class MethodAnalyser extends ClassVisitor {
 
     private static final int DECLARATIONS_ONLY =
-            ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES;
+            ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES;
 
     private final Map<String, ClassReader> classes;
-    private final Map<MethodKey, String> inheritedMethods = new LinkedHashMap<>();
-    private final Map<String, Map<MethodKey, String>> inheritedMethodsByClass = new LinkedHashMap<>();
+    private final Set<MethodKey> inheritedMethods = new HashSet<>();
+    private final Set<MethodKey> declaredMethods = new HashSet<>();
+    private final Map<String, Integer> overrideCounts = new LinkedHashMap<>();
     private String className;
 
     public MethodAnalyser(Map<String, ClassReader> classes) {
@@ -28,13 +29,14 @@ public class MethodAnalyser extends ClassVisitor implements AnalyzerWithResult {
 
     @Override
     public void visit(int version, int access, String name, String signature, String superName, String[] interfaces) {
-        className = name;
+        className = null;
         inheritedMethods.clear();
-        // Если интерфейс - пропускаем
+        declaredMethods.clear();
         if ((access & ACC_INTERFACE) != 0) {
             return;
         }
 
+        className = name;
         Set<String> visited = new HashSet<>();
         collectMethods(superName, visited);
         for (String interfaceName : interfaces) {
@@ -43,12 +45,28 @@ public class MethodAnalyser extends ClassVisitor implements AnalyzerWithResult {
     }
 
     @Override
-    public void visitEnd() {
-        inheritedMethodsByClass.put(className, new LinkedHashMap<>(inheritedMethods));
+    public MethodVisitor visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {
+        if (className != null && isCandidate(access, name)) {
+            declaredMethods.add(new MethodKey(name, descriptor));
+        }
+        return null;
     }
 
-    public void printInfo() {
-        inheritedMethodsByClass.forEach((name, methods) -> System.out.println(name + ": " + methods));
+    @Override
+    public void visitEnd() {
+        if (className != null) {
+            int count = 0;
+            for (MethodKey method : declaredMethods) {
+                if (inheritedMethods.contains(method)) {
+                    count++;
+                }
+            }
+            overrideCounts.put(className, count);
+        }
+    }
+
+    public Map<String, Integer> overrideCounts() {
+        return Map.copyOf(overrideCounts);
     }
 
     private void collectMethods(String parentName, Set<String> visited) {
@@ -75,7 +93,7 @@ public class MethodAnalyser extends ClassVisitor implements AnalyzerWithResult {
                 if (isCandidate(access, name)
                         && (access & ACC_FINAL) == 0
                         && (samePackage || (access & (ACC_PUBLIC | ACC_PROTECTED)) != 0)) {
-                    inheritedMethods.putIfAbsent(new MethodKey(name, descriptor), parentName);
+                    inheritedMethods.add(new MethodKey(name, descriptor));
                 }
                 return null;
             }

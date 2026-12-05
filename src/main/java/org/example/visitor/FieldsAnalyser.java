@@ -9,7 +9,7 @@ import java.util.Map;
 import static org.objectweb.asm.Opcodes.ACC_INTERFACE;
 import static org.objectweb.asm.Opcodes.ASM9;
 
-public class FieldsAnalyser extends ClassVisitor implements AnalyzerWithResult {
+public class FieldsAnalyser extends ClassVisitor {
     private final Map<String, Integer> fieldCounts = new LinkedHashMap<>();
     private String className;
 
@@ -19,10 +19,8 @@ public class FieldsAnalyser extends ClassVisitor implements AnalyzerWithResult {
 
     @Override
     public void visit(int version, int access, String name, String signature, String superName, String[] interfaces) {
-        if ((access & ACC_INTERFACE) != 0
-                || name.equals("module-info")
-                || name.equals("package-info")
-        ) {
+        className = null;
+        if ((access & ACC_INTERFACE) != 0) {
             return;
         }
 
@@ -38,9 +36,7 @@ public class FieldsAnalyser extends ClassVisitor implements AnalyzerWithResult {
         return null;
     }
 
-    @Override
-    public void printInfo() {
-        double average = fieldCounts.values().stream().mapToInt(Integer::intValue).average().orElse(0.0);
-        System.out.printf("Среднее количество полей в классе: %f%n", average);
+    public Map<String, Integer> fieldCounts() {
+        return Map.copyOf(fieldCounts);
     }
 }

@@ -7,38 +7,21 @@ import java.util.Map;
 
 import static org.objectweb.asm.Opcodes.ACC_INTERFACE;
 
-public class ClassAnalyser implements AnalyzerWithResult {
+public class ClassAnalyser {
     private final Map<String, ClassReader> classes;
 
     public ClassAnalyser(Map<String, ClassReader> classes) {
         this.classes = classes;
     }
 
-    @Override
-    public void printInfo() {
+    public Map<String, Integer> classDepths() {
         Map<String, Integer> depths = new HashMap<>();
-        int maxDepth = 0;
-        long totalDepth = 0;
-        int classCount = 0;
-
         for (ClassReader reader : classes.values()) {
-            String name = reader.getClassName();
-            if ((reader.getAccess() & ACC_INTERFACE) != 0
-                    || name.equals("module-info")
-                    || name.equals("package-info")
-            ) {
-                continue;
+            if ((reader.getAccess() & ACC_INTERFACE) == 0) {
+                depthOf(reader, depths);
             }
-
-            int depth = depthOf(reader, depths);
-            maxDepth = Math.max(maxDepth, depth);
-            totalDepth += depth;
-            classCount++;
         }
-
-        double averageDepth = classCount == 0 ? 0.0 : (double) totalDepth / classCount;
-        System.out.printf("Максимальная глубина наследования: %d%n", maxDepth);
-        System.out.printf("Средняя глубина наследования: %f%n", averageDepth);
+        return depths;
     }
 
     private int depthOf(ClassReader reader, Map<String, Integer> depths) {

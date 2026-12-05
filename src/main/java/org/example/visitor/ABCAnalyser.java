@@ -10,7 +10,7 @@ import java.util.Map;
 
 import static org.objectweb.asm.Opcodes.*;
 
-public class ABCAnalyser extends ClassVisitor implements AnalyzerWithResult {
+public class ABCAnalyser extends ClassVisitor {
     private final Map<String, Counts> countsByClass = new LinkedHashMap<>();
     private String className;
     private long a;
@@ -76,32 +76,16 @@ public class ABCAnalyser extends ClassVisitor implements AnalyzerWithResult {
 
     @Override
     public void visitEnd() {
-        if (!className.equals("module-info")
-                && !className.equals("package-info")) {
-            countsByClass.put(className, new Counts(a, b, c));
+        countsByClass.put(className, new Counts(a, b, c));
+    }
+
+    public Map<String, Counts> countsByClass() {
+        return Map.copyOf(countsByClass);
+    }
+
+    public record Counts(long a, long b, long c) {
+        public double abc() {
+            return Math.hypot(Math.hypot(a, b), c);
         }
     }
-
-    @Override
-    public void printInfo() {
-        long totalA = 0;
-        long totalB = 0;
-        long totalC = 0;
-        for (var entry : countsByClass.entrySet()) {
-            Counts counts = entry.getValue();
-            printCounts(entry.getKey(), counts);
-            totalA += counts.a();
-            totalB += counts.b();
-            totalC += counts.c();
-        }
-        printCounts("Весь JAR", new Counts(totalA, totalB, totalC));
-    }
-
-    private static void printCounts(String name, Counts counts) {
-        double abc = Math.hypot(Math.hypot(counts.a(), counts.b()), counts.c());
-        System.out.printf("%s: A=%d, B=%d, C=%d, ABC=%.6f%n",
-                name, counts.a(), counts.b(), counts.c(), abc);
-    }
-
-    private record Counts(long a, long b, long c) {}
 }
